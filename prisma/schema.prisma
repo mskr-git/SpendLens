@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  transactions Transaction[]
+  categories   Category[]
+  bills        Bill[]
+  budgets      Budget[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  icon      String   @default("circle")
+  color     String   @default("#6366f1")
+  type      String   @default("expense") // "income" | "expense"
+  createdAt DateTime @default(now())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  transactions Transaction[]
+  bills        Bill[]
+  budgets      Budget[]
+
+  @@unique([userId, name, type])
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  amount        Float
+  type          String // "income" | "expense"
+  description   String
+  notes         String?
+  paymentMethod String   @default("cash") // "cash" | "card" | "upi" | "bank_transfer" | "other"
+  date          DateTime
+  categoryId    String
+  billId        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  category Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  bill     Bill?        @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([date])
+  @@index([categoryId])
+  @@index([type])
+  @@index([paymentMethod])
+}
+
+model Bill {
+  id          String   @id @default(cuid())
+  name        String
+  amount      Float
+  frequency   String   @default("monthly") // "daily" | "weekly" | "monthly" | "quarterly" | "yearly"
+  dueDay      Int      @default(1)
+  isActive    Boolean  @default(true)
+  categoryId  String
+  nextDueDate DateTime
+  createdAt   DateTime @default(now())
+
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@index([nextDueDate])
+  @@index([isActive])
+}
+
+model Budget {
+  id         String   @id @default(cuid())
+  amount     Float
+  month      Int // 1-12
+  year       Int
+  categoryId String
+  createdAt  DateTime @default(now())
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, year, categoryId])
+  @@index([userId])
+  @@index([month, year])
+}
